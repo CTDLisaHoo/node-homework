@@ -33,4 +33,6 @@ postman/collections/Assignment5/
 .DS_Store
 .DS_Store?
 
-/generated/prisma
+
+# Jest coverage reports
+coverage/
