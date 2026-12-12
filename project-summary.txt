@@ -1,1 +1,139 @@
-https://node-homework-je7v.onrender.com
+# PROJECT SUMMARY — NODE HOMEWORK
+
+## Assignment 11 — Backend Enhancements
+
+### 1. Role-Based Access Control (RBAC)
+
+- Added a `Role` enum with `USER` and `ADMIN` in `prisma/schema.prisma`.
+- Added a `role` field to the User model, defaulting to `USER`.
+- Updated `userController.js` to include user roles during authentication.
+- Updated `jwtMiddleware.js` to extract user ID and role information from the JWT.
+- Created `adminMiddleware.js` to restrict administrative operations to users with the ADMIN role.
+- Updated `userRoutes.js` and `taskRoutes.js` to protect administrative endpoints.
+- Added an admin-only endpoint to retrieve another user's profile by ID.
+- Added a separate endpoint for authenticated users to retrieve their own profile.
+- Updated `taskController.js` with an `adminIndex` function to retrieve tasks belonging to all users.
+- Restricted regular users to managing their own tasks.
+- Ensured passwords and password hashes are never exposed through user profile endpoints.
+
+### 2. Google OAuth Authentication
+
+- Installed `google-auth-library`.
+- Added Google OAuth authentication to `userController.js`.
+- Added the `/api/users/googleLogon` POST endpoint in `userRoutes.js`.
+- Configured Google Client ID and Client Secret using environment variables.
+- Implemented authorization code verification with Google.
+- Added automatic user account creation when a Google user logs in for the first time.
+- Assigned the default `USER` role to newly registered Google users.
+- Generated JWT authentication cookies and CSRF tokens after successful authentication.
+- Kept the provided React frontend unchanged during the backend implementation.
+
+### 3. Additional Task Controller Enhancements
+
+Updated `controllers/taskController.js`:
+
+- Added bulk task creation using Prisma `createMany`.
+- Implemented pagination using `page` and `limit`.
+- Added case-insensitive task title searching.
+- Added sorting by title, priority, createdAt, ID, and completion status.
+- Added pagination metadata to task listing responses.
+- Included associated user information in task results.
+- Implemented separate task listing functionality for administrators.
+- Restricted normal users to viewing and managing their own tasks.
+- Allowed administrators to retrieve tasks belonging to all users.
+
+### 4. User Profile and Account Management
+
+Updated `controllers/userController.js` and `routes/userRoutes.js`:
+
+- Kept the authenticated user's profile endpoint available to both USER and ADMIN roles.
+- Added `GET /api/users/profile` to retrieve the currently authenticated user's profile.
+- Added `GET /api/users/{id}` for administrators to retrieve another user's profile.
+- Implemented `adminShow` to retrieve users by their requested database ID.
+- Protected the admin profile endpoint using JWT authentication and admin authorization middleware.
+- Added validation for requested user IDs.
+- Returned safe user information, including ID, name, email, role, and account creation date.
+- Ensured neither plain-text passwords nor password hashes are returned in API responses.
+
+### 5. Database Changes
+
+- Updated `prisma/schema.prisma`.
+- Added `USER` and `ADMIN` roles.
+- Added a default `USER` role.
+- Updated `schema.sql` to include the role and task priority columns.
+- Created the `add_user_roles` Prisma migration.
+- Applied database schema changes to support role-based access control.
+
+### 6. Swagger API Documentation
+
+- Installed `swagger-jsdoc` and `swagger-ui-express`.
+- Created `config/swagger.js` to configure OpenAPI 3.0 documentation.
+- Added Swagger documentation comments to the API route files:
+    - `routes/userRoutes.js`
+    - `routes/taskRoutes.js`
+    - `routes/analyticsRoutes.js`
+    - `routes/timeRoutes.js`
+- Documented API endpoints, HTTP methods, authentication requirements, request parameters, and responses.
+- Configured cookie-based JWT authentication in Swagger.
+- Documented the CSRF token header required for protected write operations.
+- Configured Swagger for both local development and Render production.
+- Documented the authenticated user profile endpoint.
+- Documented the admin-only user profile lookup endpoint.
+- Documented role-based authorization responses, including HTTP 401 and 403.
+- Made interactive API documentation available at `/api-docs/`.
+
+**Swagger UI (Local):** http://localhost:3000/api-docs/
+
+**Swagger UI (Production):** https://node-homework-je7v.onrender.com/api-docs/
+
+### 7. Testing
+
+- Tested user registration and login.
+- Tested Google OAuth through the React frontend.
+- Tested JWT cookie authentication.
+- Tested CSRF token generation and validation.
+- Tested USER and ADMIN authorization.
+- Tested protected routes using Postman and Swagger UI.
+- Tested retrieving the authenticated user's own profile.
+- Tested administrator access to other users' profiles.
+- Tested that regular users cannot access other users' profiles.
+- Verified that password hashes are not exposed in profile responses.
+- Tested task CRUD operations.
+- Tested bulk task creation.
+- Tested task pagination, searching, and sorting.
+- Tested administrator access to tasks belonging to multiple users.
+
+### 8. Security Enhancements
+
+- Implemented HTTP-only JWT authentication cookies.
+- Configured secure cookie settings for production.
+- Added CSRF token protection for state-changing requests.
+- Implemented role-based authorization.
+- Added Helmet security headers.
+- Added XSS sanitization middleware.
+- Configured Express rate limiting.
+- Used `scrypt` password hashing with unique salts.
+- Used timing-safe password comparison.
+- Restricted sensitive user information in API responses.
+
+### 9. Deployment
+
+- Backend deployed on Render.
+- PostgreSQL database hosted on Neon.
+- Configured production environment variables.
+- Verified production database migrations.
+- Configured production Swagger documentation.
+- Verified production application functionality.
+
+**Render Backend:** https://node-homework-je7v.onrender.com
+
+**Production Swagger:** https://node-homework-je7v.onrender.com/api-docs/
+
+---
+
+## Future Development
+
+- Integrate the React frontend with the enhanced backend.
+- Implement a secure forgot-password and password-reset workflow.
+- Build an administrator dashboard for user and task management.
+- Improve frontend authentication and role-based navigation.
