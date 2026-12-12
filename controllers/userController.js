@@ -7,8 +7,15 @@ const prisma = require("../db/prisma");
 const { randomUUID } = require("crypto");
 const jwt = require("jsonwebtoken");
 const { StatusCodes } = require("http-status-codes");
+const { OAuth2Client } = require("google-auth-library");
 
 const scrypt = util.promisify(crypto.scrypt);
+
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  "postmessage"
+);
 
 const cookieFlags = (req) => {
   return {
@@ -20,7 +27,7 @@ const cookieFlags = (req) => {
 
 const setJwtCookie = (req, res, user) => {
   // Sign JWT
-  const payload = { id: user.id, csrfToken: randomUUID() };
+  const payload = { id: user.id, role: user.role, csrfToken: randomUUID() };
   const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }); // 1 hour expiration
   // Set cookie.  Note that the cookie flags have to be different in production and in test.
   res.cookie("jwt", token, { ...cookieFlags(req), maxAge: 3600000 }); // 1 hour expiration
@@ -71,13 +78,14 @@ const register = async (req, res, next) => {
       },
     );
     const data = await response.json();
+
     if (data.success) isPerson = true;
     delete req.body.recaptchaToken;
   } else if (
+    process.env.NODE_ENV !== "production" &&
     process.env.RECAPTCHA_BYPASS &&
     req.get("X-Recaptcha-Test") === process.env.RECAPTCHA_BYPASS
   ) {
-    // might be a test environment
     isPerson = true;
   }
   if (!isPerson) {
@@ -111,6 +119,7 @@ const register = async (req, res, next) => {
           id: true,
           email: true,
           name: true,
+          role: true,
           createdAt: true
         }
       });
@@ -149,6 +158,7 @@ const register = async (req, res, next) => {
       user: {
         name: result.user.name,
         email: result.user.email,
+        role: result.user.role
       },
       csrfToken,
       welcomeTasks: result.welcomeTasks,
@@ -185,7 +195,8 @@ const logon = async (req, res, next) => {
         id: true,
         name: true,
         email: true,
-        hashedPassword: true
+        hashedPassword: true,
+        role: true
       }
     });
 
@@ -205,11 +216,108 @@ const logon = async (req, res, next) => {
     return res.status(200).json({
       name: user.name,
       email: user.email,
+      role: user.role,
       csrfToken,
     });
 
   } catch (err) {
     next(err);
+  }
+};
+
+const googleLogon = async (req, res, next) => {
+  try {
+    const { code } = req.body || {};
+
+    if (!code) {
+      return res.status(400).json({
+        message: "Google authorization code is required"
+      });
+    }
+
+    // Exchange authorization code with Google
+    const { tokens } = await googleClient.getToken(code);
+
+    if (!tokens.id_token) {
+      return res.status(401).json({
+        message: "Google ID token not received"
+      });
+    }
+
+    // Verify Google identity
+    const ticket = await googleClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID
+    });
+
+    const payload = ticket.getPayload();
+
+    if (!payload?.email || payload.email_verified !== true) {
+      return res.status(401).json({
+        message: "Google email is not verified"
+      });
+    }
+
+    const email = payload.email.toLowerCase().trim();
+    const name = (payload.name || email.split("@")[0]).slice(0, 30);
+
+    // Find existing user
+    let user = await prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true
+      }
+    });
+
+    // Create new user if necessary
+    if (!user) {
+      try {
+        user = await prisma.user.create({
+          data: {
+            email,
+            name,
+            hashedPassword: await hashPassword(randomUUID())
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true
+          }
+        });
+      } catch (err) {
+        if (err.code !== "P2002") throw err;
+
+        user = await prisma.user.findUnique({
+          where: { email },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true
+          }
+        });
+
+        if (!user) throw err;
+      }
+    }
+
+    // Set JWT cookie
+    const csrfToken = setJwtCookie(req, res, user);
+
+    return res.status(200).json({
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      csrfToken
+    });
+
+  } catch (err) {
+    console.error("Google login error:", err.message);
+    return next(err);
   }
 };
 
@@ -271,11 +379,47 @@ const show = async (req, res, next) => {
   }
 };
 
+const adminShow = async (req, res, next) => {
+  try {
+    const userId = Number(req.params.id);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({
+        message: "Invalid user ID"
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true
+      }
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found"
+      });
+    }
+
+    return res.status(200).json(user);
+
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   register,
   logon,
+  googleLogon,
   logoff,
   show,
+  adminShow,
   cookieFlags,
   setJwtCookie,
 };

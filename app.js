@@ -12,6 +12,9 @@ const analyticsRouter = require("./routes/analyticsRoutes");
 const notFound = require("./middleware/not-found");
 const errorHandler = require("./middleware/error-handler");
 
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
+
 const cookieParser = require("cookie-parser");
 
 const helmet = require("helmet");
@@ -31,17 +34,85 @@ app.use(
 
 app.use(helmet());
 
-//app.use(express.json({ limit: "1kb" }));
 app.use(express.json({ limit: "1mb" }));
 
 app.use(cookieParser());
 
 app.use(xss());
 
+// Swagger API Documentation
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    swaggerOptions: {
+      withCredentials: true,
+
+      requestInterceptor: (req) => {
+        const csrfToken = sessionStorage.getItem("csrfToken");
+
+        const method = req.method?.toUpperCase();
+
+        if (
+          csrfToken &&
+          ["POST", "PATCH", "PUT", "DELETE"].includes(method)
+        ) {
+          req.headers["X-CSRF-TOKEN"] = csrfToken;
+        }
+
+        return req;
+      },
+
+      responseInterceptor: (res) => {
+        try {
+          const data = JSON.parse(res.text || "{}");
+
+          if (data.csrfToken) {
+            sessionStorage.setItem(
+              "csrfToken",
+              data.csrfToken
+            );
+          }
+        } catch (error) {
+          // Ignore responses that are not JSON
+        }
+
+        return res;
+      }
+    }
+  })
+);
+
 app.get("/", (req, res) => {
-  res.send("Hello, World!");
+  res.status(200).json({
+    message: "Welcome to Node Homework API!",
+    status: "success",
+    endpoints: {
+      health: "/health",
+      users: "/api/users",
+      tasks: "/api/tasks",
+      analytics: "/api/analytics"
+    }
+  });
 });
 
+/**
+ * @swagger
+ * /health:
+ *   get:
+ *     summary: Check API and database health
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: Server and database are connected
+ *         content:
+ *           application/json:
+ *             example:
+ *               status: ok
+ *               db: connected
+ *       500:
+ *         description: Database connection failed
+ */
 app.get('/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
