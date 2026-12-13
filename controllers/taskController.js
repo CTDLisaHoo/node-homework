@@ -190,6 +190,87 @@ const index = async (req, res, next) => {
     }
 };
 
+const adminIndex = async (req, res, next) => {
+    try {
+        // Pagination
+        const page = Math.max(parseInt(req.query.page) || 1, 1);
+        const limit = Math.min(
+            Math.max(parseInt(req.query.limit) || 10, 1),
+            100
+        );
+        const skip = (page - 1) * limit;
+
+        // Admin can see tasks belonging to all users
+        const whereClause = {};
+
+        // Optional title search
+        if (req.query.find) {
+            whereClause.title = {
+                contains: req.query.find,
+                mode: "insensitive"
+            };
+        }
+
+        // Optional sorting
+        const validSortFields = [
+            "title",
+            "priority",
+            "createdAt",
+            "id",
+            "isCompleted"
+        ];
+
+        const sortBy = validSortFields.includes(req.query.sortBy)
+            ? req.query.sortBy
+            : "createdAt";
+
+        const sortDirection =
+            req.query.sortDirection === "asc" ? "asc" : "desc";
+
+        const tasks = await prisma.task.findMany({
+            where: whereClause,
+            select: {
+                id: true,
+                title: true,
+                isCompleted: true,
+                priority: true,
+                createdAt: true,
+                User: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
+            },
+            skip,
+            take: limit,
+            orderBy: {
+                [sortBy]: sortDirection
+            }
+        });
+
+        const totalTasks = await prisma.task.count({
+            where: whereClause
+        });
+
+        return res.status(200).json({
+            tasks,
+            pagination: {
+                page,
+                limit,
+                total: totalTasks,
+                pages: Math.ceil(totalTasks / limit),
+                hasNext: page * limit < totalTasks,
+                hasPrev: page > 1
+            }
+        });
+
+    } catch (err) {
+        next(err);
+    }
+};
+
 const show = async (req, res, next) => {
     try {
         if (!req.user || !req.user.id) {
@@ -337,6 +418,7 @@ module.exports = {
     create,
     bulkCreate,
     index,
+    adminIndex,
     show,
     update,
     deleteTask,

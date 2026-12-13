@@ -12,15 +12,31 @@ const analyticsRouter = require("./routes/analyticsRoutes");
 const notFound = require("./middleware/not-found");
 const errorHandler = require("./middleware/error-handler");
 
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
+
 const cookieParser = require("cookie-parser");
 
 const helmet = require("helmet");
 const { xss } = require("express-xss-sanitizer");
 const rateLimiter = require("express-rate-limit");
 
+const cors = require("cors");
+
 const app = express();
 
 app.set("trust proxy", 1);
+
+app.use(cors({
+  origin: "http://localhost:30001",
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "X-CSRF-TOKEN"
+  ]
+}));
+
 
 app.use(
   rateLimiter({
@@ -31,17 +47,112 @@ app.use(
 
 app.use(helmet());
 
-//app.use(express.json({ limit: "1kb" }));
 app.use(express.json({ limit: "1mb" }));
 
 app.use(cookieParser());
 
 app.use(xss());
 
+
+
+// Swagger API Documentation
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+
+    swaggerOptions: {
+      withCredentials: true,
+
+      requestInterceptor: async (req) => {
+        const method = req.method?.toUpperCase();
+
+        if (
+          ["POST", "PATCH", "PUT", "DELETE"].includes(method)
+        ) {
+          try {
+            const response = await fetch(
+              "/api/users/csrf-token",
+              {
+                method: "GET",
+                credentials: "include"
+              }
+            );
+
+            if (response.ok) {
+              const data = await response.json();
+
+              if (data.csrfToken) {
+                req.headers = req.headers || {};
+
+                req.headers["X-CSRF-TOKEN"] =
+                  data.csrfToken;
+
+                sessionStorage.setItem(
+                  "csrfToken",
+                  data.csrfToken
+                );
+              }
+            }
+          } catch (error) {
+            console.error("CSRF synchronization failed:", error);
+          }
+        }
+
+        return req;
+      },
+
+      responseInterceptor: (res) => {
+        try {
+          const data = JSON.parse(res.text || "{}");
+
+          if (data.csrfToken) {
+            sessionStorage.setItem(
+              "csrfToken",
+              data.csrfToken
+            );
+          }
+        } catch (error) {
+          // Ignore non-JSON responses.
+        }
+
+        return res;
+      }
+    }
+  })
+);
+
+
 app.get("/", (req, res) => {
-  res.send("Hello, World!");
+  res.status(200).json({
+    message: "Welcome to Node Homework API!",
+    status: "success",
+    endpoints: {
+      health: "/health",
+      users: "/api/users",
+      tasks: "/api/tasks",
+      analytics: "/api/analytics"
+    }
+  });
 });
 
+/**
+ * @swagger
+ * /health:
+ *   get:
+ *     summary: Check API and database health
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: Server and database are connected
+ *         content:
+ *           application/json:
+ *             example:
+ *               status: ok
+ *               db: connected
+ *       500:
+ *         description: Database connection failed
+ */
 app.get('/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -102,10 +213,10 @@ async function shutdown(code = 0) {
       });
     });
     console.log("HTTP server closed.");
-    
+
     await prisma.$disconnect();
     console.log("Prisma disconnected");
-    
+
   } catch (err) {
     console.error("Error during shutdown:", err);
     code = 1;
