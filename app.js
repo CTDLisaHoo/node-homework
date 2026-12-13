@@ -21,9 +21,22 @@ const helmet = require("helmet");
 const { xss } = require("express-xss-sanitizer");
 const rateLimiter = require("express-rate-limit");
 
+const cors = require("cors");
+
 const app = express();
 
 app.set("trust proxy", 1);
+
+app.use(cors({
+  origin: "http://localhost:30001",
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "X-CSRF-TOKEN"
+  ]
+}));
+
 
 app.use(
   rateLimiter({
@@ -40,24 +53,50 @@ app.use(cookieParser());
 
 app.use(xss());
 
+
+
 // Swagger API Documentation
 app.use(
   "/api-docs",
   swaggerUi.serve,
   swaggerUi.setup(swaggerSpec, {
+
     swaggerOptions: {
       withCredentials: true,
 
-      requestInterceptor: (req) => {
-        const csrfToken = sessionStorage.getItem("csrfToken");
-
+      requestInterceptor: async (req) => {
         const method = req.method?.toUpperCase();
 
         if (
-          csrfToken &&
           ["POST", "PATCH", "PUT", "DELETE"].includes(method)
         ) {
-          req.headers["X-CSRF-TOKEN"] = csrfToken;
+          try {
+            const response = await fetch(
+              "/api/users/csrf-token",
+              {
+                method: "GET",
+                credentials: "include"
+              }
+            );
+
+            if (response.ok) {
+              const data = await response.json();
+
+              if (data.csrfToken) {
+                req.headers = req.headers || {};
+
+                req.headers["X-CSRF-TOKEN"] =
+                  data.csrfToken;
+
+                sessionStorage.setItem(
+                  "csrfToken",
+                  data.csrfToken
+                );
+              }
+            }
+          } catch (error) {
+            console.error("CSRF synchronization failed:", error);
+          }
         }
 
         return req;
@@ -74,7 +113,7 @@ app.use(
             );
           }
         } catch (error) {
-          // Ignore responses that are not JSON
+          // Ignore non-JSON responses.
         }
 
         return res;
@@ -82,6 +121,7 @@ app.use(
     }
   })
 );
+
 
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -173,10 +213,10 @@ async function shutdown(code = 0) {
       });
     });
     console.log("HTTP server closed.");
-    
+
     await prisma.$disconnect();
     console.log("Prisma disconnected");
-    
+
   } catch (err) {
     console.error("Error during shutdown:", err);
     code = 1;

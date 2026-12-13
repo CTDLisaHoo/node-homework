@@ -14,6 +14,8 @@
 - Added a separate endpoint for authenticated users to retrieve their own profile.
 - Updated `taskController.js` with an `adminIndex` function to retrieve tasks belonging to all users.
 - Restricted regular users to managing their own tasks.
+- Restricted all analytics endpoints to ADMIN users using jwtMiddleware and adminMiddleware.
+- Protected user statistics, individual user analytics, and task search endpoints from unauthorized regular users.
 - Ensured passwords and password hashes are never exposed through user profile endpoints.
 
 ### 2. Google OAuth Authentication
@@ -45,7 +47,6 @@ Updated `controllers/taskController.js`:
 ### 4. User Profile and Account Management
 
 Updated `controllers/userController.js` and `routes/userRoutes.js`:
-
 - Kept the authenticated user's profile endpoint available to both USER and ADMIN roles.
 - Added `GET /api/users/profile` to retrieve the currently authenticated user's profile.
 - Added `GET /api/users/{id}` for administrators to retrieve another user's profile.

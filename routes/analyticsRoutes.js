@@ -3,10 +3,12 @@
 const express = require("express");
 const analyticsController = require("../controllers/analyticsController");
 const jwtMiddleware = require("../middleware/jwtMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 const router = express.Router();
 
 router.use(jwtMiddleware);
+router.use(adminMiddleware);
 
 /**
  * @swagger
@@ -67,7 +69,7 @@ router.get("/users/:id", analyticsController.getUserAnalytics);
  *       - cookieAuth: []
  *     parameters:
  *       - in: query
- *         name: search
+ *         name: q
  *         required: true
  *         description: Search keyword (minimum 2 characters)
  *         schema:

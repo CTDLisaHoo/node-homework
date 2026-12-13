@@ -1,11 +1,12 @@
 //middleware/jwtMiddleware.js
 
+
 const jwt = require("jsonwebtoken");
 const { StatusCodes } = require("http-status-codes");
 const prisma = require("../db/prisma");
 
 const send401 = (res) => {
-  res
+  return res
     .status(StatusCodes.UNAUTHORIZED)
     .json({ message: "No user is authenticated." });
 };
@@ -24,7 +25,7 @@ module.exports = async (req, res, next) => {
       return send401(res);
     }
 
-    // Check the current user and role in the database
+    // Verify that the user still exists
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
       select: {
@@ -37,23 +38,34 @@ module.exports = async (req, res, next) => {
       return send401(res);
     }
 
+    // Attach authenticated user to request
     req.user = {
       id: user.id,
       role: user.role
     };
 
-    // this is where the id is kept for subsequent use in access control.  We
-    // don't use global.user_id any more!  
-    if (["POST", "PATCH", "PUT", "DELETE", "CONNECT"].includes(req.method)) {
-      // for these operations we have to check for cross site request forgery
-      if (req.get("X-CSRF-TOKEN") != decoded.csrfToken) {
-        return send401(res);
+    // CSRF protection for state-changing requests
+    if (["POST", "PATCH", "PUT", "DELETE"].includes(req.method)) {
+      const csrfHeader = req.get("X-CSRF-TOKEN");
+
+      if (
+        typeof decoded.csrfToken !== "string" ||
+        typeof csrfHeader !== "string" ||
+        csrfHeader !== decoded.csrfToken
+      ) {
+        return res.status(StatusCodes.FORBIDDEN).json({
+          message: "Invalid CSRF token."
+        });
       }
     }
-    next(); // if the token is good
+
+    return next();
+
   } catch (err) {
-    if (err.name === "JsonWebTokenError" ||
-      err.name === "TokenExpiredError") {
+    if (
+      err.name === "JsonWebTokenError" ||
+      err.name === "TokenExpiredError"
+    ) {
       return send401(res);
     }
 

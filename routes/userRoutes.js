@@ -1,11 +1,20 @@
 // routes/userRoutes.js
 
 const express = require("express");
-const userController = require("../controllers/userController");
+const router = express.Router();
+
+const {
+  register,
+  logon,
+  googleLogon,
+  logoff,
+  show,
+  adminShow,
+  getCsrfToken
+} = require("../controllers/userController");
+
 const jwtMiddleware = require("../middleware/jwtMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
-
-const router = express.Router();
 
 /**
  * @swagger
@@ -59,7 +68,7 @@ const router = express.Router();
  *       400:
  *         description: Validation failed, email already registered, or bot verification failed.
  */
-router.post("/register", userController.register);
+router.post("/register", register);
 
 /**
  * @swagger
@@ -94,7 +103,35 @@ router.post("/register", userController.register);
  *       401:
  *         description: Invalid email or password.
  */
-router.post("/logon", userController.logon);
+router.post("/logon", logon);
+
+/**
+ * @swagger
+ * /api/users/csrf-token:
+ *   get:
+ *     summary: Get the current CSRF token
+ *     description: Returns the CSRF token associated with the authenticated JWT cookie. Used to synchronize Swagger with an existing login session.
+ *     tags: [Users]
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: CSRF token retrieved successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 csrfToken:
+ *                   type: string
+ *       401:
+ *         description: Unauthorized or invalid JWT.
+ */
+router.get(
+  "/csrf-token",
+  jwtMiddleware,
+  getCsrfToken
+);
 
 /**
  * @swagger
@@ -123,7 +160,7 @@ router.post("/logon", userController.logon);
  *       401:
  *         description: Google authentication failed.
  */
-router.post("/googleLogon", userController.googleLogon);
+router.post("/google-logon", googleLogon);
 
 /**
  * @swagger
@@ -146,7 +183,7 @@ router.post("/googleLogon", userController.googleLogon);
  *       401:
  *         description: Unauthorized.
  */
-router.post("/logoff", jwtMiddleware, userController.logoff);
+router.post("/logoff", jwtMiddleware, logoff);
 
 /**
  * @swagger
@@ -165,7 +202,7 @@ router.post("/logoff", jwtMiddleware, userController.logoff);
  *       404:
  *         description: User not found.
  */
-router.get("/profile", jwtMiddleware, userController.show);
+router.get("/me", jwtMiddleware, show);
 
 /**
  * @swagger
@@ -200,7 +237,7 @@ router.get(
   "/:id",
   jwtMiddleware,
   adminMiddleware,
-  userController.adminShow
+  adminShow
 );
 
 module.exports = router;

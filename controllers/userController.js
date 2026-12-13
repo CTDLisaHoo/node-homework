@@ -60,14 +60,26 @@ const register = async (req, res, next) => {
   if (!req.body) req.body = {};
 
   let isPerson = false;
-  if (req.body.recaptchaToken) {
+
+  // 1. Development bypass for Swagger/Postman
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.RECAPTCHA_BYPASS &&
+    req.get("X-Recaptcha-Test") === process.env.RECAPTCHA_BYPASS
+  ) {
+    isPerson = true;
+  }
+
+  // 2. Google reCAPTCHA for frontend
+  else if (req.body.recaptchaToken) {
     const token = req.body.recaptchaToken;
+
     const params = new URLSearchParams();
     params.append("secret", process.env.RECAPTCHA_SECRET);
     params.append("response", token);
     params.append("remoteip", req.ip);
+
     const response = await fetch(
-      // might throw an error that would cause a 500 from the error handler
       "https://www.google.com/recaptcha/api/siteverify",
       {
         method: "POST",
@@ -75,24 +87,25 @@ const register = async (req, res, next) => {
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
         },
-      },
+      }
     );
+
     const data = await response.json();
 
-    if (data.success) isPerson = true;
-    delete req.body.recaptchaToken;
-  } else if (
-    process.env.NODE_ENV !== "production" &&
-    process.env.RECAPTCHA_BYPASS &&
-    req.get("X-Recaptcha-Test") === process.env.RECAPTCHA_BYPASS
-  ) {
-    isPerson = true;
+    if (data.success === true) {
+      isPerson = true;
+    }
   }
+
+  // 3. Reject failed verification
   if (!isPerson) {
-    return res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ message: "Bot verification failed. Please complete the reCAPTCHA." });
+    return res.status(StatusCodes.BAD_REQUEST).json({
+      message: "Bot verification failed. Please complete the reCAPTCHA."
+    });
   }
+
+  // 4. Remove token before Joi validation
+  delete req.body.recaptchaToken;
 
   const { error, value } = userSchema.validate(req.body, { abortEarly: false });
 
@@ -327,6 +340,42 @@ const logoff = (req, res) => {
   res.status(200).json({ message: 'User logged off successfully' });
 };
 
+
+const getCsrfToken = (req, res) => {
+  const token = req.cookies?.jwt;
+
+  if (!token) {
+    return res.status(401).json({
+      message: "No user is authenticated."
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    if (
+      !Number.isInteger(decoded.id) ||
+      typeof decoded.csrfToken !== "string"
+    ) {
+      return res.status(401).json({
+        message: "Invalid authentication token."
+      });
+    }
+
+    return res.status(200).json({
+      csrfToken: decoded.csrfToken
+    });
+
+  } catch (err) {
+    return res.status(401).json({
+      message: "Invalid or expired authentication."
+    });
+  }
+};
+
 const show = async (req, res, next) => {
   try {
     const userId = req.user.id;
@@ -422,4 +471,5 @@ module.exports = {
   adminShow,
   cookieFlags,
   setJwtCookie,
+  getCsrfToken
 };
