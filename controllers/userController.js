@@ -92,6 +92,12 @@ const register = async (req, res, next) => {
 
     const data = await response.json();
 
+    console.log("reCAPTCHA verification:", {
+  success: data.success,
+  errorCodes: data["error-codes"],
+  hostname: data.hostname
+});
+
     if (data.success === true) {
       isPerson = true;
     }

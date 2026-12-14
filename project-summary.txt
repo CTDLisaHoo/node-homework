@@ -7,14 +7,14 @@
 - Added a `Role` enum with `USER` and `ADMIN` in `prisma/schema.prisma`.
 - Added a `role` field to the User model, defaulting to `USER`.
 - Updated `userController.js` to include user roles during authentication.
-- Updated `jwtMiddleware.js` to extract user ID and role information from the JWT.
+- Updated `jwtMiddleware.js` to verify JWT authentication, retrieve the authenticated user's ID and role from the database, and attach user information to the request.
 - Created `adminMiddleware.js` to restrict administrative operations to users with the ADMIN role.
 - Updated `userRoutes.js` and `taskRoutes.js` to protect administrative endpoints.
 - Added an admin-only endpoint to retrieve another user's profile by ID.
 - Added a separate endpoint for authenticated users to retrieve their own profile.
 - Updated `taskController.js` with an `adminIndex` function to retrieve tasks belonging to all users.
 - Restricted regular users to managing their own tasks.
-- Restricted all analytics endpoints to ADMIN users using jwtMiddleware and adminMiddleware.
+- Restricted all analytics endpoints to ADMIN users using `jwtMiddleware` and `adminMiddleware`.
 - Protected user statistics, individual user analytics, and task search endpoints from unauthorized regular users.
 - Ensured passwords and password hashes are never exposed through user profile endpoints.
 
@@ -22,7 +22,7 @@
 
 - Installed `google-auth-library`.
 - Added Google OAuth authentication to `userController.js`.
-- Added the `/api/users/googleLogon` POST endpoint in `userRoutes.js`.
+- Added the `POST /api/users/googleLogon` endpoint in `userRoutes.js`.
 - Configured Google Client ID and Client Secret using environment variables.
 - Implemented authorization code verification with Google.
 - Added automatic user account creation when a Google user logs in for the first time.
@@ -37,7 +37,7 @@ Updated `controllers/taskController.js`:
 - Added bulk task creation using Prisma `createMany`.
 - Implemented pagination using `page` and `limit`.
 - Added case-insensitive task title searching.
-- Added sorting by title, priority, createdAt, ID, and completion status.
+- Added sorting by title, priority, `createdAt`, ID, and completion status.
 - Added pagination metadata to task listing responses.
 - Included associated user information in task results.
 - Implemented separate task listing functionality for administrators.
@@ -47,6 +47,7 @@ Updated `controllers/taskController.js`:
 ### 4. User Profile and Account Management
 
 Updated `controllers/userController.js` and `routes/userRoutes.js`:
+
 - Kept the authenticated user's profile endpoint available to both USER and ADMIN roles.
 - Added `GET /api/users/profile` to retrieve the currently authenticated user's profile.
 - Added `GET /api/users/{id}` for administrators to retrieve another user's profile.
@@ -64,6 +65,8 @@ Updated `controllers/userController.js` and `routes/userRoutes.js`:
 - Updated `schema.sql` to include the role and task priority columns.
 - Created the `add_user_roles` Prisma migration.
 - Applied database schema changes to support role-based access control.
+- Used Neon PostgreSQL as the production database.
+- Configured Prisma to connect through the `DATABASE_URL` environment variable.
 
 ### 6. Swagger API Documentation
 
@@ -83,9 +86,13 @@ Updated `controllers/userController.js` and `routes/userRoutes.js`:
 - Documented role-based authorization responses, including HTTP 401 and 403.
 - Made interactive API documentation available at `/api-docs/`.
 
-**Swagger UI (Local):** http://localhost:3000/api-docs/
+**Swagger UI (Local):**
 
-**Swagger UI (Production):** https://node-homework-je7v.onrender.com/api-docs/
+http://localhost:3000/api-docs/
+
+**Swagger UI (Production):**
+
+https://node-homework-je7v.onrender.com/api-docs/
 
 ### 7. Testing
 
@@ -103,6 +110,8 @@ Updated `controllers/userController.js` and `routes/userRoutes.js`:
 - Tested bulk task creation.
 - Tested task pagination, searching, and sorting.
 - Tested administrator access to tasks belonging to multiple users.
+- Tested API and database connectivity using the `/health` endpoint.
+- Tested frontend-to-backend communication with the configured CORS origin.
 
 ### 8. Security Enhancements
 
@@ -116,19 +125,37 @@ Updated `controllers/userController.js` and `routes/userRoutes.js`:
 - Used `scrypt` password hashing with unique salts.
 - Used timing-safe password comparison.
 - Restricted sensitive user information in API responses.
+- Configured Express CORS middleware to allow approved frontend origins.
+- Enabled credential sharing to support cookie-based JWT authentication.
+- Configured permitted HTTP methods, including GET, POST, PUT, PATCH, DELETE, and OPTIONS.
+- Configured permitted request headers, including Content-Type and X-CSRF-TOKEN.
+- Allowed local frontend development through `http://localhost:3001`.
+- Prepared the backend to support an approved production frontend origin.
 
 ### 9. Deployment
 
-- Backend deployed on Render.
-- PostgreSQL database hosted on Neon.
-- Configured production environment variables.
-- Verified production database migrations.
+- Deployed the backend application on Render.
+- Hosted the PostgreSQL production database on Neon.
+- Configured production environment variables for database connectivity, JWT authentication, and Google OAuth.
+- Configured the Neon database connection through `DATABASE_URL`.
+- Applied production database migrations.
 - Configured production Swagger documentation.
-- Verified production application functionality.
+- Added a `/health` endpoint to verify API and database connectivity.
+- Verified production database connectivity.
+- Configured CORS for frontend-backend communication.
+- Verified deployed application functionality.
 
-**Render Backend:** https://node-homework-je7v.onrender.com
+**Render Backend:**
 
-**Production Swagger:** https://node-homework-je7v.onrender.com/api-docs/
+https://node-homework-je7v.onrender.com/
+
+**Production Swagger:**
+
+https://node-homework-je7v.onrender.com/api-docs/
+
+**Health Check:**
+
+https://node-homework-je7v.onrender.com/health
 
 ---
 
@@ -138,3 +165,4 @@ Updated `controllers/userController.js` and `routes/userRoutes.js`:
 - Implement a secure forgot-password and password-reset workflow.
 - Build an administrator dashboard for user and task management.
 - Improve frontend authentication and role-based navigation.
+- Expand automated testing and production monitoring.
