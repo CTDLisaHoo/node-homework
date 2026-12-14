@@ -18,10 +18,12 @@ const googleClient = new OAuth2Client(
 );
 
 const cookieFlags = (req) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production", // only when HTTPS is available
-    sameSite: "Strict",
+    secure: isProduction,
+    sameSite: isProduction ? "None" : "Lax",
   };
 };
 
