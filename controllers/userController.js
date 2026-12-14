@@ -94,25 +94,27 @@ const register = async (req, res, next) => {
 
     const data = await response.json();
 
+    //Test
     console.log("reCAPTCHA DEBUG:", {
-  success: data.success,
-  errorCodes: data["error-codes"],
-  hostname: data.hostname,
-  secretExists: !!process.env.RECAPTCHA_SECRET,
-  tokenReceived: !!req.body.recaptchaToken,
-  environment: process.env.NODE_ENV
-});
+      success: data.success,
+      errorCodes: data["error-codes"],
+      hostname: data.hostname,
+      secretExists: !!process.env.RECAPTCHA_SECRET,
+      tokenReceived: !!req.body.recaptchaToken,
+      environment: process.env.NODE_ENV
+    });
 
     console.log("reCAPTCHA verification:", {
-  success: data.success,
-  errorCodes: data["error-codes"],
-  hostname: data.hostname
-});
+      success: data.success,
+      errorCodes: data["error-codes"],
+      hostname: data.hostname
+    });
 
     if (data.success === true) {
       isPerson = true;
     }
   }
+  console.log("IS PERSON:", isPerson); //test
 
   // 3. Reject failed verification
   if (!isPerson) {
@@ -125,6 +127,7 @@ const register = async (req, res, next) => {
   delete req.body.recaptchaToken;
 
   const { error, value } = userSchema.validate(req.body, { abortEarly: false });
+  console.log("VALIDATION ERROR:", error?.details); //test
 
   if (error) {
     return res.status(400).json({
