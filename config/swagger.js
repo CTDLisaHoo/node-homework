@@ -14,12 +14,13 @@ const options = {
 
         servers: [
             {
-                url: "http://localhost:3000",
-                description: "Local Development Server",
-            },
-            {
-                url: "https://node-homework-je7v.onrender.com",
-                description: "Production Server",
+                url: process.env.NODE_ENV === "production"
+                    ? "https://node-homework-je7v.onrender.com"
+                    : "http://localhost:3000",
+
+                description: process.env.NODE_ENV === "production"
+                    ? "Production Server"
+                    : "Local Development Server",
             },
         ],
 
