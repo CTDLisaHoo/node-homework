@@ -94,26 +94,11 @@ const register = async (req, res, next) => {
 
     const data = await response.json();
 
-    console.log("reCAPTCHA DEBUG:", {
-  success: data.success,
-  errorCodes: data["error-codes"],
-  hostname: data.hostname,
-  secretExists: !!process.env.RECAPTCHA_SECRET,
-  tokenReceived: !!req.body.recaptchaToken,
-  environment: process.env.NODE_ENV
-});
-
-    console.log("reCAPTCHA verification:", {
-  success: data.success,
-  errorCodes: data["error-codes"],
-  hostname: data.hostname
-});
-
     if (data.success === true) {
       isPerson = true;
     }
   }
-
+  
   // 3. Reject failed verification
   if (!isPerson) {
     return res.status(StatusCodes.BAD_REQUEST).json({
@@ -125,7 +110,7 @@ const register = async (req, res, next) => {
   delete req.body.recaptchaToken;
 
   const { error, value } = userSchema.validate(req.body, { abortEarly: false });
-
+  
   if (error) {
     return res.status(400).json({
       message: "Validation failed",
