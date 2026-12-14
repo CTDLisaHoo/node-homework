@@ -92,6 +92,15 @@ const register = async (req, res, next) => {
 
     const data = await response.json();
 
+    console.log("reCAPTCHA DEBUG:", {
+  success: data.success,
+  errorCodes: data["error-codes"],
+  hostname: data.hostname,
+  secretExists: !!process.env.RECAPTCHA_SECRET,
+  tokenReceived: !!req.body.recaptchaToken,
+  environment: process.env.NODE_ENV
+});
+
     console.log("reCAPTCHA verification:", {
   success: data.success,
   errorCodes: data["error-codes"],
