@@ -54,6 +54,7 @@ router.use(jwtMiddleware);
  */
 router.post("/", taskController.create);
 
+
 /**
  * @swagger
  * /api/tasks/bulk:
@@ -81,13 +82,18 @@ router.post("/", taskController.create);
  *                   properties:
  *                     title:
  *                       type: string
- *                       example: Finish project
  *                     isCompleted:
  *                       type: boolean
- *                       example: false
  *                     priority:
  *                       type: string
- *                       example: medium
+ *           example:
+ *             tasks:
+ *               - title: Project Review
+ *                 isCompleted: false
+ *                 priority: high
+ *               - title: Project Finish
+ *                 isCompleted: false
+ *                 priority: medium
  *     responses:
  *       201:
  *         description: Tasks created successfully
@@ -97,6 +103,7 @@ router.post("/", taskController.create);
  *         description: Unauthorized
  */
 router.post("/bulk", taskController.bulkCreate);
+
 
 /**
  * @swagger

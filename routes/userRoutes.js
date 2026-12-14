@@ -160,7 +160,7 @@ router.get(
  *       401:
  *         description: Google authentication failed.
  */
-router.post("/google-logon", googleLogon);
+router.post("/googleLogon", googleLogon);
 
 /**
  * @swagger
@@ -202,7 +202,7 @@ router.post("/logoff", jwtMiddleware, logoff);
  *       404:
  *         description: User not found.
  */
-router.get("/me", jwtMiddleware, show);
+router.get("/profile", jwtMiddleware, show);
 
 /**
  * @swagger
