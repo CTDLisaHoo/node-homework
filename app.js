@@ -55,8 +55,6 @@ app.use(cookieParser());
 
 app.use(xss());
 
-
-
 // Swagger API Documentation
 app.use(
   "/api-docs",
@@ -124,7 +122,6 @@ app.use(
   })
 );
 
-
 app.get("/", (req, res) => {
   res.status(200).json({
     message: "Welcome to Node Homework API!",
@@ -185,7 +182,7 @@ app.use(errorHandler);
 
 const port = process.env.PORT || 3000;
 
-const server = app.listen(port, (error) => {
+const server = app.listen(port, "0.0.0.0", (error) => {
   if (error) {
     if (error.code === "EADDRINUSE") {
       console.error(`Port ${port} is already in use.`);
@@ -229,5 +226,13 @@ async function shutdown(code = 0) {
 
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
+
+process.on("uncaughtException", (err) => {
+  console.error("UNCAUGHT EXCEPTION:", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("UNHANDLED REJECTION:", reason);
+});
 
 module.exports = { app, server };
